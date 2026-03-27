@@ -1,0 +1,7 @@
+{
+  "name": "BQOS APP - Blossom Quality Operation System",
+  "description": "A comprehensive quality operation system for data entry, database management, and management information systems.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}

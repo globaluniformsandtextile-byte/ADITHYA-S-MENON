@@ -1,0 +1,214 @@
+import React, { useState, useContext, useEffect } from 'react';
+import { AuthContext } from '../../App';
+import { WorkOrder } from '../../types';
+import { ArrowLeft, Save, ClipboardCheck, MapPin, ClipboardList, Factory, Hash, CheckCircle2, XCircle, FileText } from 'lucide-react';
+
+export default function AQLInspectionForm({ onBack }: { onBack: () => void }) {
+  const { user } = useContext(AuthContext);
+  const [zone, setZone] = useState('KERALA');
+  const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
+  const [selectedWOId, setSelectedWOId] = useState('');
+  const [formData, setFormData] = useState({
+    unit: '',
+    passQuantity: 0,
+    failedPcs: 0,
+    remarks: '',
+  });
+
+  const [dropdownSettings, setDropdownSettings] = useState<any>({
+    zones: ['KERALA', 'TAMILNADU', 'BANGLORE'],
+    units: ['UNIT 1', 'UNIT 2']
+  });
+
+  useEffect(() => {
+    const saved = localStorage.getItem('bqos_workorders');
+    if (saved) {
+      setWorkOrders(JSON.parse(saved));
+    }
+    const settings = localStorage.getItem('bqos_dropdown_settings');
+    if (settings) {
+      setDropdownSettings(JSON.parse(settings));
+    }
+  }, []);
+
+  const filteredWOs = workOrders.filter(wo => wo.zone === zone);
+  const selectedWO = workOrders.find(wo => wo.id === selectedWOId);
+  const pcsToCheck = selectedWO ? Math.ceil(selectedWO.quantity * 0.015) : 0;
+
+  const handleSubmit = (status: 'PASS' | 'FAIL') => {
+    if (!selectedWOId) return alert('Please select a workorder');
+    
+    const report = {
+      id: Math.random().toString(36).substr(2, 9),
+      zone,
+      workOrderNumber: selectedWO?.workOrderNumber,
+      pcsToCheck,
+      ...formData,
+      status,
+      userCode: user?.userCode,
+      timestamp: new Date().toISOString(),
+    };
+
+    const saved = localStorage.getItem('bqos_aql_reports');
+    const reports = saved ? JSON.parse(saved) : [];
+    localStorage.setItem('bqos_aql_reports', JSON.stringify([...reports, report]));
+    
+    alert(`AQL Inspection ${status} Submitted Successfully!`);
+    onBack();
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-8">
+      <div className="flex items-center justify-between">
+        <button onClick={onBack} className="flex items-center gap-2 text-slate-500 hover:text-indigo-600 font-bold transition-colors">
+          <ArrowLeft size={20} />
+          Back to Submodules
+        </button>
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 bg-blue-500 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-100">
+            <ClipboardCheck size={20} />
+          </div>
+          <h2 className="text-xl font-black text-slate-800 uppercase tracking-tighter">A5 - AQL INSPECTION</h2>
+        </div>
+      </div>
+
+      <div className="bg-white p-8 rounded-3xl shadow-xl border border-slate-200 space-y-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+              <MapPin size={16} className="text-blue-500" />
+              Select Zone
+            </label>
+            <select
+              value={zone}
+              onChange={e => {
+                setZone(e.target.value);
+                setSelectedWOId('');
+              }}
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none bg-white transition-all font-bold text-sm"
+            >
+              {dropdownSettings.zones.map((z: string) => (
+                <option key={z} value={z}>{z}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+              <Factory size={16} className="text-blue-500" />
+              Select Unit
+            </label>
+            <select
+              value={formData.unit}
+              onChange={e => setFormData({ ...formData, unit: e.target.value })}
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none bg-white transition-all font-bold text-sm"
+            >
+              <option value="">Select Unit</option>
+              {dropdownSettings.units.map((u: string) => (
+                <option key={u} value={u}>{u}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+              <ClipboardList size={16} className="text-blue-500" />
+              Select Workorder
+            </label>
+            <select
+              required
+              value={selectedWOId}
+              onChange={e => setSelectedWOId(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none bg-white transition-all font-bold text-sm"
+            >
+              <option value="">-- Select Workorder --</option>
+              {filteredWOs.map(wo => (
+                <option key={wo.id} value={wo.id}>{wo.workOrderNumber} - {wo.style}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {selectedWO && (
+          <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100 grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Style</p>
+              <p className="text-sm font-black text-slate-800">{selectedWO.style}</p>
+            </div>
+            <div>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Size Range</p>
+              <p className="text-sm font-black text-slate-800">{selectedWO.sizeRange}</p>
+            </div>
+            <div>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Total Qty</p>
+              <p className="text-sm font-black text-slate-800">{selectedWO.quantity}</p>
+            </div>
+            <div className="bg-blue-600 p-2 rounded-xl text-center">
+              <p className="text-[10px] font-bold text-white/60 uppercase tracking-widest mb-1">PCS to Check (1.5%)</p>
+              <p className="text-lg font-black text-white">{pcsToCheck}</p>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+              <CheckCircle2 size={16} className="text-green-500" />
+              Pass Quantity
+            </label>
+            <input
+              type="number"
+              required
+              value={formData.passQuantity || ''}
+              onChange={e => setFormData({ ...formData, passQuantity: Number(e.target.value) })}
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-green-500 outline-none transition-all font-bold"
+            />
+          </div>
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+              <XCircle size={16} className="text-red-500" />
+              Failed PCS
+            </label>
+            <input
+              type="number"
+              required
+              value={formData.failedPcs || ''}
+              onChange={e => setFormData({ ...formData, failedPcs: Number(e.target.value) })}
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-red-500 outline-none transition-all font-bold"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+            <FileText size={16} className="text-blue-500" />
+            Remarks
+          </label>
+          <textarea
+            value={formData.remarks}
+            onChange={e => setFormData({ ...formData, remarks: e.target.value })}
+            className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none h-24 transition-all"
+            placeholder="Type any additional remarks here..."
+          />
+        </div>
+
+        <div className="pt-6 border-t border-slate-100 flex flex-col md:flex-row gap-4">
+          <button
+            onClick={() => handleSubmit('PASS')}
+            className="flex-1 py-4 bg-green-600 text-white font-black rounded-xl shadow-lg shadow-green-100 hover:bg-green-700 transition-all flex items-center justify-center gap-2 uppercase tracking-widest"
+          >
+            <CheckCircle2 size={20} />
+            AUDIT PASS
+          </button>
+          <button
+            onClick={() => handleSubmit('FAIL')}
+            className="flex-1 py-4 bg-red-600 text-white font-black rounded-xl shadow-lg shadow-red-100 hover:bg-red-700 transition-all flex items-center justify-center gap-2 uppercase tracking-widest"
+          >
+            <XCircle size={20} />
+            FAIL AUDIT
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
